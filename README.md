@@ -70,7 +70,7 @@ Create a new device in ESPHome, make sure all required keys from `secrets.yaml` 
 # eliminate the empty value—even empty quotation marks still act as a "passport" entry.
 # To get rid of it completely, you need to comment it out in the code itself.  
 substitutions:
-  hostname: "thermostat-electric-heating"                       # device name 
+  hostname: "thermostat-hy02b05-v1"                             # device name 
   #key_api: ""  
   password_ota: ""                                              # set the device profile via an over-the-air (OTA) firmware update
   installation_area: "dom -..."                                 # location zone
@@ -89,6 +89,7 @@ packages:
     files:
       - device/thermostats/general.yaml
       - device/common/function/thermostats/hy02b05_version_1.yaml
+      - device/common/function/thermostats/hy02b05_version_1_and_3.yaml
     refresh: 1d # Use 'never' to lock the version, or '1d' to check for updates daily
 ```
 
