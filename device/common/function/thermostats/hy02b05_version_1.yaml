@@ -1,5 +1,4 @@
 # hy02b05 version 1 tuwe3s
-
 esphome:
   on_boot:
     priority: 600
