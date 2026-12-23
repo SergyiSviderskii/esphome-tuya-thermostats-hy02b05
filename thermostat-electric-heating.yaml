@@ -8,5 +8,6 @@ substitutions:
   
 
 packages:
+  - !include device/common/function/thermostats/hy02b05_version_1_and_3.yaml 
   - !include device/common/function/thermostats/hy02b05_version_1.yaml  
-  - !include device/thermostats/general.yaml  
+  - !include device/thermostats/general.yaml 
