@@ -156,34 +156,40 @@ from `lovelace_thermostat.yaml`, and replace `dom_termostat` with your device na
 
 ## Troubleshooting: Protocol MCU Stuck at `init_state: 4` (Unbrick Guide)
 
-On Protocol v3, writing malformed or out-of-order bytes into the 9-byte schedule
-datapoints (DP 119–122) causes the main MCU's internal EEPROM schedule parser to
-hang during boot. Even reflashing the original factory Tuya firmware or removing
-the backup battery will not clear this lock until valid schedule frames are
-written over UART.
+On Protocol v3, writing malformed or out-of-order bytes into the 9‑byte schedule
+datapoints (DP 119–122) causes the main MCU’s internal EEPROM schedule parser to
+hang during boot. This lock persists even after reflashing the factory Tuya
+firmware or removing the backup battery — it only clears when valid schedule
+frames are written over UART.
 
-I ran into this problem myself. Over time, working with these thermostats, I had
-noticed similar moments before but let them slide, since I mostly worked with
-Protocol v1. With Protocol v3 — both earlier and especially recently — I clearly
-observed the following: if invalid values reach the MCU, it hangs and stops
-reporting datapoints, which is exactly what happened to me on a v3 unit. Protocol
-v1 is evidently more recoverable after such moments, although I remember the same
-issue occurring there as well: the MCU would not start and would not emit
-datapoints, while the thermostat itself remained fully functional.
+> **Schedule chronology:** schedule point times must follow in ascending order.
+> The time of the first point must not be later than the time of the second
+> point, the second — not later than the third, and so on through all six
+> points. If this rule is violated, the values are considered invalid, the MCU
+> hangs and stops reporting datapoints — exactly the situations described above.
 
-I went further: I flashed the dumped factory Tuya firmware back, but it did not
-restore the MCU–ESP communication — even on the stock firmware the MCU did not
-see the ESP at all, and no resets or factory resets helped. I suspected that the
-schedule table in the MCU flash was corrupted. From the Home Assistant interface,
-even though the entities were unrecognized, I could still send some values (lock,
-key and others) — the thermostat accepted them but never answered back. Since the
-schedule table (workdays / weekends) is the largest set of frames, I created a
-button with valid schedule data, sent the frames, performed a reset — and the
-thermostat came back to life.
+I’ve encountered this issue firsthand. While working mostly with Protocol v1 in
+the past, I’d occasionally notice similar oddities but didn’t dig into them — they
+were rare and usually resolved themselves. With Protocol v3, however, the problem
+became much more prominent and painful: once invalid values reach the MCU, it hangs
+and stops reporting any datapoints. The thermostat itself remains physically
+functional, but the MCU refuses to talk.
 
-I am describing this moment because it is very unpleasant, and I believe anyone
-working with datapoints DP 119–122 may run into the same problem.
+What made it especially tricky was that standard recovery steps didn’t work. I
+flashed back the dumped factory Tuya firmware, but the MCU still didn’t see the
+ESP module — no amount of resets or factory resets helped. This pointed to a
+corruption in the schedule table stored in the MCU’s flash memory.
 
+Even with unrecognized entities in Home Assistant, I could still send commands
+(like lock/unlock or key events) — the thermostat accepted them but never replied
+with status updates. Since the schedule (workdays/weekends) is the largest data
+block, I suspected it was the culprit. To fix it, I created a temporary ESPHome
+template button that sent valid 9‑byte schedule frames for DP 119–122. After
+sending the frames and power‑cycling the unit, the MCU recovered and started
+reporting all datapoints again.
+
+If you’re working with DP 119–122, be aware: this kind of hang is not uncommon,
+and it won’t go away by itself.
 
 ### Recovery steps
 
@@ -202,3 +208,4 @@ button:
       - uart.write: [0x55, 0xAA, 0x00, 0x06, 0x00, 0x0C, 0x79, 0x00, 0x09, 0x06, 0x00, 0x14, 0x08, 0x00, 0x0F, 0x0B, 0x1E, 0x0F, 0xFA]
       - delay: 300ms
       - uart.write: [0x55, 0xAA, 0x00, 0x06, 0x00, 0x0C, 0x7A, 0x00, 0x09, 0x0D, 0x1E, 0x0F, 0x11, 0x00, 0x0F, 0x16, 0x00, 0x0F, 0x18]
+
