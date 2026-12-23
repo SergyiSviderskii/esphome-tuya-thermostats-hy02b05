@@ -1,1 +1,31 @@
+# hy02b05 version 1 tuwe3s
 
+esphome:
+  on_boot:
+    priority: 600
+    then:
+      - lambda: 'id(thermostat_component).my_global_mode = id(my_global_mode);'
+
+      
+globals:
+  - id: my_global_mode
+    type: int
+    restore_value: true   
+
+
+script:    
+  - id: script_mode_memory
+    mode: restart
+    then:
+      - delay: 10000ms     
+      - lambda: |-
+          auto index = id(options_mode).active_index();
+          if (index.has_value() && id(my_global_mode) != index.value() && index.value() != 3 && index.value() != 4 && (tuya::TuyaInitState::INIT_DONE == id(thermostat_component).get_init_state())) {
+            id(my_global_mode) = index.value();
+          }      
+       
+select:
+  - id: !extend options_mode
+    on_value:
+      then:
+        - script.execute: script_mode_memory
