@@ -4,19 +4,26 @@ substitutions:
   restore_from_flash: true
   reboot_timeout: 15min 
   logger_baud_rate: 0 
-
-  
+ 
 esphome:
   on_boot:
     priority: 600
     then:
-      - lambda: 'id(thermostat_component).my_global_mode = id(my_global_mode);'
+      - binary_sensor.template.publish:
+          id: flag_work_week
+          state: OFF
+      - binary_sensor.template.publish:
+          id: flag_work_week_save
+          state: OFF            
+      - binary_sensor.template.publish:
+          id: flag_work_week_save_1          
+          state: OFF      
       - text_sensor.template.publish:
           id: point_bssid
-          state: "No data"     
+          state: "No data"
       - text_sensor.template.publish:
           id: bssid_point
-          state: "No data"               
+          state: "No data"             
           
 
 uart:
@@ -26,10 +33,6 @@ uart:
  
  
 globals:
-  - id: my_global_mode
-    type: int
-    restore_value: true   
-    
   # Adding a global variable for accurate time calculation (replacing a float sensor)
   - id: last_heartbeat_time
     type: uint32_t
@@ -107,9 +110,18 @@ tuya:
             condition: 
               - switch.is_on: work_points  
               - switch.is_on: save 
-              - switch.is_on: cancel
+              - switch.is_on: cancel 
+              - binary_sensor.is_on: flag_work_week_save
             then:
-              - lambda: 'id(thermostat_component).get_datapoint_addition (119, false);'
+              - lambda: |-
+                  id(thermostat_component).get_datapoint_addition (119, false);
+                  id(flag_work_week_save).publish_state(false);             
+              - if:     
+                  condition: 
+                    - binary_sensor.is_off: flag_work_week_save_1
+                  then:              
+                    - switch.turn_off: save        
+                    - switch.turn_off: cancel              
     - sensor_datapoint: 120
       datapoint_type: raw
       then: 
@@ -118,8 +130,13 @@ tuya:
               - switch.is_on: work_points  
               - switch.is_on: save 
               - switch.is_on: cancel
+              - binary_sensor.is_on: flag_work_week_save_1
             then:
-              - lambda: 'id(thermostat_component).get_datapoint_addition (120, true);'   
+              - lambda: |-
+                  id(thermostat_component).get_datapoint_addition (120, false);
+                  id(flag_work_week_save_1).publish_state(false);                
+              - switch.turn_off: save        
+              - switch.turn_off: cancel              
     - sensor_datapoint: 121
       datapoint_type: raw
       then: 
@@ -128,8 +145,17 @@ tuya:
               - switch.is_on: week_points  
               - switch.is_on: save  
               - switch.is_on: cancel
+              - binary_sensor.is_on: flag_work_week_save              
             then:
-              - lambda: 'id(thermostat_component).get_datapoint_addition (121, false);'   
+              - lambda: |-
+                  id(thermostat_component).get_datapoint_addition (121, false);
+                  id(flag_work_week_save).publish_state(false);            
+              - if:     
+                  condition: 
+                    - binary_sensor.is_off: flag_work_week_save_1
+                  then:              
+                    - switch.turn_off: save        
+                    - switch.turn_off: cancel              
     - sensor_datapoint: 122
       datapoint_type: raw
       then: 
@@ -137,11 +163,14 @@ tuya:
             condition:   
               - switch.is_on: week_points  
               - switch.is_on: save   
-              - switch.is_on: cancel                
+              - switch.is_on: cancel   
+              - binary_sensor.is_on: flag_work_week_save_1              
             then:
-              - lambda: 'id(thermostat_component).get_datapoint_addition (122, true);'   
-        - switch.turn_off: save        
-        - switch.turn_off: cancel
+              - lambda: |-
+                  id(thermostat_component).get_datapoint_addition (120, false);
+                  id(flag_work_week_save_1).publish_state(false);                
+              - switch.turn_off: save        
+              - switch.turn_off: cancel  
  
 # configuration overload             
 script:
@@ -256,47 +285,47 @@ script:
                             return id(thermostat_component).datapoint_id_1.has_value() && id(thermostat_component).datapoint_id_2.has_value(); 
                       then: 
                         - lambda: |-  
-                            float i = (id(thermostat_component).datapoint_id_1->value_raw[0] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_1->value_raw[1] & 0x7F);
+                            int i = (id(thermostat_component).datapoint_id_1->value_raw[0] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_1->value_raw[1] & 0x7F);
                             if ( i >= 23 * 60 + 54) {
                               i = 0;
                             }  
-                            id(number_hour_1).publish_state((int)(i/60));
-                            id(number_minutes_1).publish_state((int)((i/60 - id(number_hour_1).state)*60)); 
+                            id(number_hour_1).publish_state(i/60);
+                            id(number_minutes_1).publish_state(i % 60); 
                             id(number_temperature_1).publish_state(id(thermostat_component).datapoint_id_1->value_raw[2] & 0x7F);  
-                            float j = (id(thermostat_component).datapoint_id_1->value_raw[3] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_1->value_raw[4] & 0x7F);
+                            int j = (id(thermostat_component).datapoint_id_1->value_raw[3] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_1->value_raw[4] & 0x7F);
                             if ( i >= j ) {
                               j = i + 1;       
                             } 
-                            id(number_hour_2).publish_state((int)(j/60));
-                            id(number_minutes_2).publish_state((int)((j/60 - id(number_hour_2).state)*60)); 
+                            id(number_hour_2).publish_state(j/60);
+                            id(number_minutes_2).publish_state(j % 60);
                             id(number_temperature_2).publish_state(id(thermostat_component).datapoint_id_1->value_raw[5] & 0x7F);   
                             i = (id(thermostat_component).datapoint_id_1->value_raw[6] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_1->value_raw[7] & 0x7F);
                             if ( j >= i ) {
                               i = j + 1;       
                             } 
-                            id(number_hour_3).publish_state((int)(i/60));
-                            id(number_minutes_3).publish_state((int)((i/60 - id(number_hour_3).state)*60)); 
+                            id(number_hour_3).publish_state(i/60);
+                            id(number_minutes_3).publish_state(i % 60); 
                             id(number_temperature_3).publish_state(id(thermostat_component).datapoint_id_1->value_raw[8] & 0x7F);  
                             j = (id(thermostat_component).datapoint_id_2->value_raw[0] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_2->value_raw[1] & 0x7F);
                             if ( i >= j ) {
                               j = i + 1;       
                             } 
-                            id(number_hour_4).publish_state((int)(j/60));
-                            id(number_minutes_4).publish_state((int)((j/60 - id(number_hour_4).state)*60)); 
+                            id(number_hour_4).publish_state(j/60);
+                            id(number_minutes_4).publish_state(j % 60); 
                             id(number_temperature_4).publish_state(id(thermostat_component).datapoint_id_2->value_raw[2] & 0x7F);  
                             i = (id(thermostat_component).datapoint_id_2->value_raw[3] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_2->value_raw[4] & 0x7F);
                             if ( j >= i ) {
                               i = j + 1;       
                             }
-                            id(number_hour_5).publish_state((int)(i/60));
-                            id(number_minutes_5).publish_state((int)((i/60 - id(number_hour_5).state)*60)); 
+                            id(number_hour_5).publish_state(i/60);
+                            id(number_minutes_5).publish_state(i % 60); 
                             id(number_temperature_5).publish_state(id(thermostat_component).datapoint_id_2->value_raw[5] & 0x7F);  
                             j = (id(thermostat_component).datapoint_id_2->value_raw[6] & 0x7F) * 60 + (id(thermostat_component).datapoint_id_2->value_raw[7] & 0x7F);
                             if ( i >= j ) {
                               j = i + 1;       
                             } 
-                            id(number_hour_6).publish_state((int)(j/60));
-                            id(number_minutes_6).publish_state((int)((j/60 - id(number_hour_6).state)*60)); 
+                            id(number_hour_6).publish_state(j/60);
+                            id(number_minutes_6).publish_state(j % 60); 
                             id(number_temperature_6).publish_state(id(thermostat_component).datapoint_id_2->value_raw[8] & 0x7F);  
       - if:     
           condition: 
@@ -515,6 +544,7 @@ script:
                                   (uint8_t)id(number_hour_5).state, (uint8_t)id(number_minutes_5).state, (uint8_t)id(number_temperature_5).state,
                                   (uint8_t)id(number_hour_6).state, (uint8_t)id(number_minutes_6).state, (uint8_t)id(number_temperature_6).state}; 
                                    
+                if (!id(thermostat_component).datapoint_id_1.has_value() || !id(thermostat_component).datapoint_id_2.has_value()) return;                                   
                 if ((value_points != id(thermostat_component).datapoint_id_1->value_raw) || \
                     (value_points_1 != id(thermostat_component).datapoint_id_2->value_raw)) {
                   if (!id(cancel).state)
@@ -523,10 +553,23 @@ script:
                   if (id(cancel).state)
                     id(cancel).turn_off();                
                 }
-                if(id(save).state) {   
+                if(id(save).state && (value_points != id(thermostat_component).datapoint_id_1->value_raw)) { 
+                  id(flag_work_week_save).publish_state(true);  
+                }
+                if(id(save).state && (value_points_1 != id(thermostat_component).datapoint_id_2->value_raw)) { 
+                  id(flag_work_week_save_1).publish_state(true);   
+                } 
+                if(id(flag_work_week_save).state && id(flag_work_week_save_1).state) { 
                   id(thermostat_component).set_raw_datapoint_value(id(thermostat_component).datapoint_id_1->id, value_points);
-                  delay (100);
-                  id(thermostat_component).set_raw_datapoint_value(id(thermostat_component).datapoint_id_2->id, value_points_1);  
+                  id(thermostat_component).set_raw_datapoint_value(id(thermostat_component).datapoint_id_2->id, value_points_1); 
+                } else {
+                  if(id(flag_work_week_save).state && !id(flag_work_week_save_1).state) {
+                  id(thermostat_component).set_raw_datapoint_value(id(thermostat_component).datapoint_id_1->id, value_points);
+                  } else {
+                    if(!id(flag_work_week_save).state && id(flag_work_week_save_1).state) { 
+                    id(thermostat_component).set_raw_datapoint_value(id(thermostat_component).datapoint_id_2->id, value_points_1);
+                    }
+                  }
                 }
                 
   - id: reload_config 
@@ -551,18 +594,7 @@ script:
     then:
       - delay: 5000ms 
       - script.execute: reload_config
-
-  - id: script_mode_memory
-    mode: restart
-    then:
-      - delay: 10000ms     
-      - lambda: |-
-          auto index = id(options_mode).active_index();
-          if (index.has_value() && id(my_global_mode) != index.value() && index.value() != 3 && index.value() != 4 && (tuya::TuyaInitState::INIT_DONE == id(thermostat_component).get_init_state())) {
-            id(my_global_mode) = index.value();
-          }  
-          
-                  
+        
 climate:
   - platform: "tuya"
     name: " " 
@@ -727,7 +759,13 @@ switch:
               
 binary_sensor: 
   - platform: template 
-    id: flag_work_week
+    id: flag_work_week 
+    
+  - platform: template 
+    id: flag_work_week_save   
+    
+  - platform: template 
+    id: flag_work_week_save_1   
     
 # These two components are used in Smart-Heater-ASUTP.
 # See this repository: https://github.com/SergyiSviderskii/Smart-Heater-ASUTP    
@@ -800,9 +838,6 @@ select:
       2: "Holiday" 
       3: "TempProg"
     optimistic: true
-    on_value:
-      then:
-        - script.execute: script_mode_memory
     
   - platform: "tuya"
     name: "Options Control"
