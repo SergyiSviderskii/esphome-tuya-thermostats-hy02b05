@@ -210,3 +210,8 @@ button:
       - uart.write: [0x55, 0xAA, 0x00, 0x06, 0x00, 0x0C, 0x7A, 0x00, 0x09, 0x0D, 0x1E, 0x0F, 0x11, 0x00, 0x0F, 0x16, 0x00, 0x0F, 0x18]
 ```
 2. Power-cycle the thermostat (turn 220V OFF for 10s and ON) or trigger Wi-Fi pairing mode.
+
+### Note: 
+>I would also like to mention that these thermostats appear in another [repository](https://github.com/SergyiSviderskii/Smart-Heater-ASUTP) of mine as well. 
+>There is a very minor difference between the firmware versions: the one in this repository does not include the heartbeat module or the switching control for power-level
+>adjustment. The relevant sections of code have been commented out to avoid overloading the channel with unnecessary [signals](./device/common/function/thermostats/hy02b05_version_1_and_3.yaml).
